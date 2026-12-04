@@ -465,6 +465,34 @@ class TestEditor(unittest.TestCase):
         text = editor.buffer.get_text(editor.buffer.get_start_iter(), editor.buffer.get_end_iter(), True)
         self.assertEqual(text, "1. First\n2. Second\n---\n1. New list")
 
+    def test_copy_in_wysiwyg_preserves_markdown(self):
+        editor = NoteEditor()
+        editor.is_wysiwyg_enabled = lambda: True
+        editor.buffer.set_text("**Before**\n---\nAfter")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        editor.highlighter.highlight()
+        editor.buffer.select_range(editor.buffer.get_start_iter(), editor.buffer.get_end_iter())
+
+        clipboard = editor.textview.get_clipboard()
+        original_content = clipboard.get_content()
+        loop = GLib.MainLoop()
+        copied = []
+
+        def on_read(clipboard, result):
+            copied.append(clipboard.read_text_finish(result))
+            loop.quit()
+
+        try:
+            editor.textview.emit("copy-clipboard")
+            clipboard.read_text_async(None, on_read)
+            timeout = GLib.timeout_add_seconds(5, lambda: loop.quit() or False)
+            loop.run()
+            if copied:
+                GLib.source_remove(timeout)
+            self.assertEqual(copied, ["**Before**\n---\nAfter"])
+        finally:
+            clipboard.set_content(original_content)
+
     def test_auto_renumber_undo(self):
         editor = NoteEditor()
         editor.buffer.set_text("1. First\n2. Second\n3. Third")

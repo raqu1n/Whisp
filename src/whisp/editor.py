@@ -63,6 +63,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
 
         self.buffer = self.textview.get_buffer()
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
+        self.textview.connect("copy-clipboard", self.on_copy_clipboard)
 
         self.load_file()
 
@@ -325,6 +326,14 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.on_title_changed(self)
             
         self.check_autocomplete()
+
+    def on_copy_clipboard(self, textview):
+        selection = self.buffer.get_selection_bounds()
+        if not selection:
+            return
+        start, end = selection
+        textview.get_clipboard().set(self.buffer.get_text(start, end, True))
+        textview.stop_emission_by_name("copy-clipboard")
 
     def draw_dividers(self, area, cr, width, height):
         if not hasattr(self, 'highlighter'):
